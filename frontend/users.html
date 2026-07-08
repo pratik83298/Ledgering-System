@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Users</title>
+
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #4facfe, #00f2fe);
+      margin: 0;
+      padding: 20px;
+      color: #333;
+    }
+
+    h1 {
+      text-align: center;
+      color: white;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: auto;
+    }
+
+    .card {
+      background: white;
+      padding: 20px;
+      margin-top: 20px;
+      border-radius: 14px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+    }
+
+    input, select {
+      width: 95%;
+      padding: 10px;
+      margin: 8px 0;
+      border-radius: 8px;
+      border: 1px solid #ddd;
+    }
+
+    button {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 8px;
+      background: #4facfe;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #00c6ff;
+    }
+
+    .delete-btn {
+      background: #ff4d4d;
+      margin-left: 10px;
+    }
+
+    .delete-btn:hover {
+      background: #e60000;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    li {
+      background: #f5f7fa;
+      margin: 6px 0;
+      padding: 10px;
+      border-radius: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+  </style>
+</head>
+
+<body>
+
+<h1>👤 User Management</h1>
+
+<div class="container">
+
+  <!-- ADD USER -->
+  <div class="card">
+    <h3>Add User</h3>
+
+    <input id="name" placeholder="Name">
+    <input id="email" placeholder="Email">
+
+    <select id="groupSelect">
+      <option value="">Select Group (Optional)</option>
+    </select>
+
+    <button onclick="addUser()">Add User</button>
+  </div>
+
+  <!-- USER LIST -->
+  <div class="card">
+    <h3>All Users</h3>
+    <ul id="list"></ul>
+  </div>
+
+</div>
+
+<script>
+const USER_API = "http://localhost:5000/api/users";
+const GROUP_API = "http://localhost:5000/api/groups";
+
+// ADD USER
+function addUser(){
+  const name = document.getElementById("name").value;
+  const email = document.getElementById("email").value;
+  const group = document.getElementById("groupSelect").value;
+
+  fetch(`${USER_API}/create`,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      name,
+      email,
+      group_id: group ? Number(group) : null
+    })
+  })
+  .then(async res=>{
+    const text = await res.text();
+
+    if(!res.ok){
+      alert("ERROR: " + text);
+      return;
+    }
+
+    alert("✅ User Created");
+    loadUsers();
+  });
+}
+
+// 🔥 DELETE USER
+function deleteUser(id){
+  if(!confirm("Delete this user?")) return;
+
+  fetch(`${USER_API}/${id}`,{
+    method:"DELETE"
+  })
+  .then(res=>res.text())
+  .then(msg=>{
+    alert(msg);
+    loadUsers();
+  });
+}
+
+// LOAD USERS
+function loadUsers(){
+  fetch(`${USER_API}/all`)
+  .then(res=>res.json())
+  .then(data=>{
+    const list = document.getElementById("list");
+    list.innerHTML="";
+
+    data.forEach(u=>{
+      list.innerHTML+=`
+        <li>
+          <span>
+            <b>ID:</b> ${u.user_id} |
+            ${u.user_name} (${u.user_email})
+          </span>
+
+          <button class="delete-btn" onclick="deleteUser(${u.user_id})">
+            ❌ Delete
+          </button>
+        </li>
+      `;
+    });
+  });
+}
+
+// LOAD GROUPS
+function loadGroups(){
+  fetch(`${GROUP_API}/all`)
+  .then(res=>res.json())
+  .then(data=>{
+    const select = document.getElementById("groupSelect");
+
+    data.forEach(g=>{
+      select.innerHTML+=`
+        <option value="${g.group_id}">
+          ${g.group_name} (ID: ${g.group_id})
+        </option>
+      `;
+    });
+  });
+}
+
+// INIT
+loadUsers();
+loadGroups();
+</script>
+
+</body>
+</html>

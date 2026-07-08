@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Groups</title>
+
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      margin: 0;
+      padding: 20px;
+      color: #333;
+    }
+
+    h1 {
+      text-align: center;
+      color: white;
+      margin-bottom: 30px;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: auto;
+    }
+
+    .card {
+      background: white;
+      padding: 20px;
+      margin-bottom: 20px;
+      border-radius: 14px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+    }
+
+    .section-title {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: #4a5568;
+    }
+
+    input {
+      width: 95%;
+      padding: 10px;
+      margin: 6px 0;
+      border-radius: 8px;
+      border: 1px solid #ddd;
+    }
+
+    button {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      background: #667eea;
+      color: white;
+      transition: 0.3s;
+    }
+
+    button:hover {
+      background: #5a67d8;
+    }
+
+    .delete-btn {
+      background: #ff4d4d;
+      margin-left: 10px;
+    }
+
+    .delete-btn:hover {
+      background: #e60000;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    li {
+      background: #f8f9fc;
+      padding: 12px;
+      margin-bottom: 8px;
+      border-radius: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .empty {
+      text-align: center;
+      color: #888;
+    }
+  </style>
+</head>
+
+<body>
+
+<h1>👥 Group Management</h1>
+
+<div class="container">
+
+  <!-- CREATE GROUP -->
+  <div class="card">
+    <div class="section-title">Create Group</div>
+
+    <input id="name" placeholder="Group Name">
+    <input id="creator" placeholder="Creator User ID">
+
+    <button onclick="add()">Create Group</button>
+  </div>
+
+  <!-- GROUP LIST -->
+  <div class="card">
+    <div class="section-title">All Groups</div>
+
+    <ul id="list"></ul>
+  </div>
+
+  <!-- VIEW MEMBERS -->
+  <div class="card">
+    <div class="section-title">View Group Members</div>
+
+    <input id="groupIdView" placeholder="Enter Group ID">
+    <button onclick="loadMembers()">Show Members</button>
+
+    <ul id="membersList"></ul>
+  </div>
+
+</div>
+
+<script>
+const API = "http://localhost:5000/api/groups";
+
+// CREATE GROUP
+function add(){
+  const nameInput = document.getElementById("name");
+  const creatorInput = document.getElementById("creator");
+
+  fetch(`${API}/create`,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      name: nameInput.value,
+      creator: Number(creatorInput.value)
+    })
+  })
+  .then(async res=>{
+    const text = await res.text();
+
+    if(!res.ok){
+      alert("ERROR: " + text);
+      return;
+    }
+
+    alert("✅ Group Created");
+    nameInput.value = "";
+    creatorInput.value = "";
+    load();
+  });
+}
+
+// 🔥 DELETE GROUP
+function deleteGroup(id){
+  if(!confirm("Delete this group?")) return;
+
+  fetch(`${API}/${id}`,{
+    method:"DELETE"
+  })
+  .then(res=>res.text())
+  .then(msg=>{
+    alert(msg);
+    load();
+  });
+}
+
+// LOAD GROUPS
+function load(){
+  fetch(`${API}/all`)
+  .then(res=>res.json())
+  .then(data=>{
+    const list = document.getElementById("list");
+    list.innerHTML="";
+
+    if(!data.length){
+      list.innerHTML="<div class='empty'>No groups yet</div>";
+      return;
+    }
+
+    data.forEach(g=>{
+      list.innerHTML+=`
+        <li>
+          <span>
+            <b>ID:</b> ${g.group_id} |
+            <b>Name:</b> ${g.group_name}
+          </span>
+
+          <button class="delete-btn" onclick="deleteGroup(${g.group_id})">
+            ❌ Delete
+          </button>
+        </li>
+      `;
+    });
+  });
+}
+
+// LOAD MEMBERS
+function loadMembers(){
+  const id = document.getElementById("groupIdView").value;
+
+  fetch(`${API}/${id}/members`)
+  .then(res=>res.json())
+  .then(data=>{
+    const list = document.getElementById("membersList");
+    list.innerHTML="";
+
+    if(!data.length){
+      list.innerHTML="<div class='empty'>No members</div>";
+      return;
+    }
+
+    data.forEach(u=>{
+      list.innerHTML+=`
+        <li>
+          <b>ID:</b> ${u.user_id} |
+          ${u.user_name} (${u.user_email})
+        </li>
+      `;
+    });
+  });
+}
+
+// INIT
+load();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Ledger System - Expenses</title>
+
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      margin: 0;
+      padding: 20px;
+      color: #333;
+    }
+
+    h1 {
+      text-align: center;
+      color: white;
+      margin-bottom: 30px;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: auto;
+    }
+
+    .card {
+      background: white;
+      padding: 20px;
+      margin-bottom: 20px;
+      border-radius: 14px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+    }
+
+    .section-title {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: #4a5568;
+    }
+
+    input {
+      width: 95%;
+      padding: 10px;
+      margin: 6px 0;
+      border-radius: 8px;
+      border: 1px solid #ddd;
+    }
+
+    button {
+      padding: 10px 15px;
+      margin-top: 10px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .btn-primary {
+      background: #667eea;
+      color: white;
+    }
+
+    .btn-success {
+      background: #38a169;
+      color: white;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    li {
+      background: #f8f9fc;
+      padding: 12px;
+      margin-bottom: 8px;
+      border-radius: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .amount {
+      font-weight: bold;
+    }
+
+    .empty {
+      text-align: center;
+      color: #888;
+      padding: 10px;
+    }
+
+    .badge {
+      background: #edf2f7;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+    }
+
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+  </style>
+</head>
+
+<body>
+
+<h1>💰 Ledgering System</h1>
+
+<div class="container">
+
+  <!-- GROUP -->
+  <div class="card">
+    <div class="header-row">
+      <div class="section-title">Select Group</div>
+      <span id="activeGroup" class="badge">No Group</span>
+    </div>
+
+    <input id="groupId" placeholder="Enter Group ID">
+    <button class="btn-primary" onclick="setGroup()">Load Group</button>
+  </div>
+
+  <!-- ADD EXPENSE -->
+  <div class="card">
+    <div class="section-title">Add Expense</div>
+
+    <input id="creator" placeholder="Creator ID">
+    <input id="amount" placeholder="Total Amount">
+    <input id="desc" placeholder="Description">
+    <input id="participants" placeholder="1:300,2:300,6:300">
+
+    <button class="btn-primary" onclick="addExpense()">Add Expense</button>
+  </div>
+
+  <!-- BALANCES -->
+  <div class="card">
+    <div class="section-title">Balances</div>
+
+    <button class="btn-primary" onclick="loadBalances()">Refresh</button>
+
+    <ul id="balances"></ul>
+  </div>
+
+  <!-- SETTLEMENTS -->
+  <div class="card">
+    <div class="section-title">Settlement History</div>
+
+    <ul id="settlements"></ul>
+  </div>
+
+</div>
+
+<script>
+const API = "http://localhost:5000/api/expenses";
+const USER_API = "http://localhost:5000/api/users";
+
+let CURRENT_GROUP = null;
+let USER_MAP = {};
+
+// 🔥 LOAD USERS
+function loadUsers() {
+  return fetch(`${USER_API}/all`)
+    .then(res => res.json())
+    .then(users => {
+      USER_MAP = {};
+      users.forEach(u => {
+        USER_MAP[u.user_id] = u.user_name;
+      });
+    });
+}
+
+// SET GROUP
+function setGroup() {
+  CURRENT_GROUP = document.getElementById("groupId").value;
+
+  if (!CURRENT_GROUP) {
+    alert("Enter group ID");
+    return;
+  }
+
+  document.getElementById("activeGroup").innerText = "Group " + CURRENT_GROUP;
+
+  // 🔥 LOAD USERS FIRST
+  loadUsers().then(() => {
+    loadBalances();
+    loadSettlements();
+  });
+}
+
+// ADD EXPENSE
+function addExpense() {
+  if (!CURRENT_GROUP) {
+    alert("Select group first");
+    return;
+  }
+
+  const participants = document.getElementById("participants").value
+    .split(",")
+    .map(p => {
+      const [id, share] = p.split(":");
+      return { user_id: Number(id), share: Number(share) };
+    });
+
+  fetch(`${API}/create`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      group_id: Number(CURRENT_GROUP),
+      creator_id: Number(creator.value),
+      amount: Number(amount.value),
+      description: desc.value,
+      participants
+    })
+  })
+  .then(() => {
+    alert("✅ Expense Added");
+    loadBalances();
+  });
+}
+
+// LOAD BALANCES WITH NAMES
+function loadBalances() {
+  fetch(`${API}/balances?group_id=${CURRENT_GROUP}`)
+    .then(res => res.json())
+    .then(data => {
+      const list = document.getElementById("balances");
+      list.innerHTML = "";
+
+      const filtered = data.filter(b => Number(b.amount) > 0);
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<div class="empty">All Settled 🎉</div>`;
+        return;
+      }
+
+      filtered.forEach(b => {
+        const debtor = USER_MAP[b.debtor_user_id] || ("User " + b.debtor_user_id);
+        const creditor = USER_MAP[b.creditor_user_id] || ("User " + b.creditor_user_id);
+
+        list.innerHTML += `
+          <li>
+            <span>
+              ${debtor} owes ${creditor}
+              → <span class="amount">₹${b.amount}</span>
+            </span>
+
+            <button class="btn-success"
+              onclick="settle(${b.debtor_user_id}, ${b.creditor_user_id}, ${b.amount})">
+              Settle
+            </button>
+          </li>
+        `;
+      });
+    });
+}
+
+// LOAD SETTLEMENTS WITH NAMES
+function loadSettlements() {
+  fetch(`${API}/settlements?group_id=${CURRENT_GROUP}`)
+    .then(res => res.json())
+    .then(data => {
+      const list = document.getElementById("settlements");
+      list.innerHTML = "";
+
+      if (!data.length) {
+        list.innerHTML = `<div class="empty">No settlements yet</div>`;
+        return;
+      }
+
+      data.forEach(s => {
+        const payer = USER_MAP[s.settlement_payer_id] || ("User " + s.settlement_payer_id);
+        const payee = USER_MAP[s.settlement_payee_id] || ("User " + s.settlement_payee_id);
+
+        list.innerHTML += `
+          <li>
+            ${payer} paid ${payee}
+            → <span class="amount">₹${s.settlement_amount}</span>
+          </li>
+        `;
+      });
+    });
+}
+
+// SETTLE
+function settle(payer, payee, amount) {
+  fetch(`${API}/settle`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      group_id: Number(CURRENT_GROUP),
+      payer_id: payer,
+      payee_id: payee,
+      amount: amount
+    })
+  })
+  .then(() => {
+    alert("✅ Settled Successfully");
+    loadBalances();
+    loadSettlements();
+  });
+}
+</script>
+
+</body>
+</html>
